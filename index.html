@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AR Perakitan dan Instalasi Komputer (KKB-C02) - STKIP Persada Khatulistiwa</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- MediaPipe Hands CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* Reset & Full Page Overlay untuk Blogger (menutupi seluruh elemen bawaan Blogger) */
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      overflow: hidden !important;
+      background-color: #060b19 !important;
+      font-family: 'Plus Jakarta Sans', sans-serif !important;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #ar-blogger-fullscreen {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 2147483647 !important;
+      background: radial-gradient(circle at 20% 20%, #0f172a 0%, #060b19 60%, #020617 100%);
+      overflow: hidden;
+    }
+
+    /* Webcam Video Mirror */
+    #webcam-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      z-index: 1;
+      opacity: 0.72;
+    }
+
+    /* Kanvas AR Overlay (Sensor Tangan & Jari + Kursor) */
+    #ar-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    /* Glassmorphism Utilities */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .glass-hud {
+      background: rgba(9, 14, 28, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 8px 32px rgba(2, 6, 23, 0.52);
+    }
+
+    /* Flashcard 2.5D Styling */
+    .flashcard-25d {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.86), rgba(15, 23, 42, 0.94));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      box-shadow:
+        0 14px 28px rgba(0, 0, 0, 0.48),
+        0 4px 0 rgba(14, 165, 233, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.24);
+      transform-style: preserve-3d;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      animation: floatCard 3.6s ease-in-out infinite;
+      cursor: grab;
+    }
+
+    .flashcard-25d:nth-child(2) { animation-delay: 0.45s; }
+    .flashcard-25d:nth-child(3) { animation-delay: 0.9s; }
+    .flashcard-25d:nth-child(4) { animation-delay: 1.35s; }
+
+    @keyframes floatCard {
+      0%, 100% { transform: perspective(900px) rotateX(4deg) translateY(0px); }
+      50% { transform: perspective(900px) rotateX(6deg) translateY(-6px); }
+    }
+
+    .flashcard-25d.card-hovered {
+      border-color: #facc15;
+      box-shadow:
+        0 18px 34px rgba(250, 204, 21, 0.25),
+        0 5px 0 rgba(250, 204, 21, 0.72),
+        inset 0 1px 2px rgba(255, 255, 255, 0.4);
+      transform: perspective(900px) rotateX(0deg) scale(1.04) !important;
+      animation: none;
+    }
+
+    .flashcard-25d.card-grabbed {
+      border-color: #22c55e;
+      background: linear-gradient(145deg, rgba(20, 83, 45, 0.88), rgba(15, 23, 42, 0.95));
+      box-shadow:
+        0 25px 50px rgba(34, 197, 94, 0.38),
+        0 6px 0 rgba(34, 197, 94, 0.85),
+        inset 0 1px 2px rgba(255, 255, 255, 0.5);
+      transform: perspective(900px) rotateX(0deg) rotateZ(-2deg) scale(1.08) !important;
+      animation: none;
+      cursor: grabbing;
+      z-index: 35 !important;
+    }
+
+    /* Drop Zone Styling */
+    .drop-zone-box {
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.14) 0%, rgba(15, 23, 42, 0.8) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2.5px dashed rgba(56, 189, 248, 0.58);
+      box-shadow: inset 0 0 30px rgba(14, 165, 233, 0.15), 0 10px 30px rgba(0, 0, 0, 0.45);
+      transition: all 0.22s ease;
+    }
+
+    .drop-zone-box.drop-active {
+      border-color: #facc15;
+      border-style: solid;
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.24) 0%, rgba(15, 23, 42, 0.88) 100%);
+      box-shadow: inset 0 0 40px rgba(250, 204, 21, 0.28), 0 0 35px rgba(250, 204, 21, 0.35);
+      transform: scale(1.015);
+    }
+
+    .drop-zone-box.drop-correct {
+      border-color: #22c55e;
+      border-style: solid;
+      background: rgba(22, 163, 74, 0.34);
+      box-shadow: 0 0 45px rgba(34, 197, 94, 0.52);
+    }
+
+    .drop-zone-box.drop-wrong {
+      border-color: #ef4444;
+      border-style: solid;
+      background: rgba(220, 38, 38, 0.34);
+      box-shadow: 0 0 45px rgba(239, 68, 68, 0.52);
+    }
+
+    /* Floating Green Start Button Pulse */
+    @keyframes floatGreenBtn {
+      0%, 100% { transform: translateY(0px) scale(1); box-shadow: 0 14px 30px rgba(34, 197, 94, 0.42); }
+      50% { transform: translateY(-6px) scale(1.02); box-shadow: 0 22px 42px rgba(34, 197, 94, 0.62); }
+    }
+    .btn-floating-green {
+      animation: floatGreenBtn 2.5s ease-in-out infinite;
+    }
+    .btn-floating-green.ar-hover {
+      animation: none;
+      transform: scale(1.07);
+      outline: 3px dashed #facc15;
+      outline-offset: 5px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="ar-blogger-fullscreen">
+  <!-- Feed Webcam -->
+  <video id="webcam-video" playsinline autoplay muted></video>
+
+  <!-- Kanvas Overlay AR (Sensor Jari & Kursor) -->
+  <canvas id="ar-canvas"></canvas>
+
+  <!-- =========================================================
+       LAYAR 1: LAYAR AWAL (START SCREEN)
+       ========================================================= -->
+  <section id="screen-start" class="relative z-20 w-full h-full flex items-center justify-center p-4">
+    <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 sm:p-10 text-center text-white relative overflow-hidden">
+      <!-- Dekorasi Cahaya -->
+      <div class="absolute -top-24 -left-24 w-56 h-56 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-56 h-56 bg-blue-600/25 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs sm:text-sm font-semibold tracking-wide mb-4">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        PRODI PENDIDIKAN KOMPUTER • STKIP PERSADA KHATULISTIWA
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-cyan-100 to-sky-300 bg-clip-text text-transparent mb-2 leading-tight">
+        AR Perakitan dan Instalasi Komputer
+      </h1>
+      <p class="text-xs sm:text-sm font-semibold text-sky-300/90 mb-3">
+        Kode MK: KKB-C02 (3 SKS) • Mahasiswa Semester 1
+      </p>
+      <p class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto mb-6 leading-relaxed">
+        Evaluasi interaktif berbasis <strong>Web Augmented Reality</strong> sesuai RPS & Bahan Ajar. Kuasai konsep sistem komputer, komponen hardware, K3/ESD, prosedur perakitan, BIOS/UEFI, partisi, instalasi OS, jaringan, hingga diagnosa POST!
+      </p>
+
+      <!-- Info Kartu Fitur -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-7 text-left">
+        <div class="bg-slate-900/60 border border-slate-700/70 rounded-2xl p-3 sm:p-4">
+          <div class="text-cyan-400 font-bold text-base sm:text-lg mb-0.5">30 Bank Soal</div>
+          <div class="text-slate-400 text-[11px] sm:text-xs">10 soal acak tiap sesi (10 poin/soal)</div>
+        </div>
+        <div class="bg-slate-900/60 border border-slate-700/70 rounded-2xl p-3 sm:p-4">
+          <div class="text-emerald-400 font-bold text-base sm:text-lg mb-0.5">Kontrol AR</div>
+          <div class="text-slate-400 text-[11px] sm:text-xs">Cubit untuk ambil, buka jari untuk lepas</div>
+        </div>
+        <div class="bg-slate-900/60 border border-slate-700/70 rounded-2xl p-3 sm:p-4">
+          <div class="text-amber-400 font-bold text-base sm:text-lg mb-0.5">Skor Maks 100</div>
+          <div class="text-slate-400 text-[11px] sm:text-xs">Sesuai rubrik penilaian mata kuliah</div>
+        </div>
+      </div>
+
+      <button id="btn-init-system" type="button"
+        class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-95 text-white font-extrabold text-lg shadow-lg shadow-sky-500/30 transition-all cursor-pointer">
+        Mulai
+      </button>
+      <p class="text-[11px] text-slate-400 mt-3">
+        Klik <strong>Mulai</strong> untuk mengaktifkan sensor kamera AR (otomatis beralih ke mode mouse/sentuh jika kamera tidak tersedia).
+      </p>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       LAYAR 2: HALAMAN PETUNJUK (INSTRUCTIONS SCREEN)
+       ========================================================= -->
+  <section id="screen-instructions" class="hidden relative z-20 w-full h-full flex flex-col items-center justify-between p-4 sm:p-8">
+    <!-- Status Kamera Atas -->
+    <div class="glass-hud px-4 py-2 rounded-full flex items-center gap-3 text-xs sm:text-sm text-slate-200">
+      <span id="inst-cam-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+      <span id="inst-cam-status">Menginisialisasi Sensor Tangan AI...</span>
+    </div>
+
+    <!-- Panel Petunjuk Tengah -->
+    <div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-8 text-white my-auto">
+      <h2 class="text-xl sm:text-2xl font-extrabold text-center text-cyan-300 mb-1">
+        Petunjuk Kontrol Augmented Reality
+      </h2>
+      <p class="text-center text-xs sm:text-sm text-slate-300 mb-5">
+        Gerakkan jari telunjuk Anda di depan kamera — kursor biru & kerangka jari akan muncul! Setiap jawaban benar bernilai <strong>10 poin</strong>.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+        <div class="bg-slate-900/65 border border-sky-500/30 rounded-2xl p-3.5 text-center">
+          <div class="text-2xl mb-1">☝️</div>
+          <div class="font-bold text-sky-300 text-sm">1. Arahkan Kursor</div>
+          <p class="text-xs text-slate-300 mt-1">Ujung jari telunjuk menjadi kursor. Lingkaran berubah <strong>kuning putus-putus</strong> saat menyentuh target.</p>
+        </div>
+        <div class="bg-slate-900/65 border border-emerald-500/30 rounded-2xl p-3.5 text-center">
+          <div class="text-2xl mb-1">🤏</div>
+          <div class="font-bold text-emerald-300 text-sm">2. Cubit untuk Ambil</div>
+          <p class="text-xs text-slate-300 mt-1">Tempelkan <strong>ibu jari & telunjuk</strong> untuk menekan tombol atau menjepit kartu jawaban (kursor <strong>hijau</strong>).</p>
+        </div>
+        <div class="bg-slate-900/65 border border-amber-500/30 rounded-2xl p-3.5 text-center">
+          <div class="text-2xl mb-1">🖐️</div>
+          <div class="font-bold text-amber-300 text-sm">3. Rentangkan Jari</div>
+          <p class="text-xs text-slate-300 mt-1">Buka kembali jari Anda tepat di atas <strong>Area Jawaban</strong> di bagian bawah layar untuk melepaskan kartu.</p>
+        </div>
+      </div>
+
+      <!-- Kode Warna Kursor -->
+      <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] sm:text-xs bg-slate-950/50 rounded-xl py-2.5 px-3 border border-slate-800 mb-6">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> Normal</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border-2 border-dashed border-yellow-400 inline-block"></span> Hover Target</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-green-500 inline-block"></span> Mengambil</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Meleset / Hilang</span>
+      </div>
+
+      <!-- Tombol Hijau Mengambang "Mulai Permainan!" (Bisa Dicubit / Diklik Mouse) -->
+      <div class="flex flex-col items-center">
+        <button id="btn-start-game" type="button"
+          class="btn-floating-green relative overflow-hidden px-9 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-extrabold text-lg sm:text-xl tracking-wide cursor-pointer border-2 border-emerald-300/60">
+          <span id="btn-start-game-fill" class="absolute inset-y-0 left-0 bg-white/30 w-0 transition-all duration-75 pointer-events-none"></span>
+          <span class="relative z-10">Mulai Permainan!</span>
+        </button>
+        <span class="text-[11px] text-emerald-300/90 mt-2.5 font-medium">
+          Cubit tombol hijau di atas dengan jari Anda atau klik dengan mouse
+        </span>
+      </div>
+    </div>
+
+    <div class="text-[11px] text-slate-400 text-center">
+      STKIP Persada Khatulistiwa Sintang • MK Perakitan dan Instalasi Komputer (KKB-C02)
+    </div>
+  </section>
+
+  <!-- =========================================================
+       LAYAR 3: ARENA PERMAINAN UTAMA (GAMEPLAY SCREEN)
+       ========================================================= -->
+  <section id="screen-game" class="hidden relative z-20 w-full h-full flex flex-col justify-between p-3 sm:p-5">
+    
+    <!-- TOP BAR: Papan Skor + Status + Soal -->
+    <div class="w-full max-w-6xl mx-auto flex flex-col gap-2.5">
+      <!-- HUD Bar -->
+      <div class="glass-hud rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 text-white">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold text-xs sm:text-sm">
+            Soal <span id="hud-q-num">1</span> / 10
+          </span>
+          <span id="hud-q-type" class="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
+            Pilihan Ganda
+          </span>
+          <span id="hud-q-topic" class="hidden lg:inline-block px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/25 text-cyan-200 text-xs font-medium">
+            Bahan Kajian
+          </span>
+        </div>
+
+        <div class="hidden xl:block text-xs font-semibold text-slate-300 tracking-wide">
+          Perakitan & Instalasi Komputer (KKB-C02) • Semester 1
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="btn-toggle-mode" type="button" title="Ganti Mode Input"
+            class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] sm:text-xs text-slate-200 cursor-pointer">
+            🖐️ Mode AR
+          </button>
+          <button id="btn-sound" type="button" title="Suara"
+            class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs text-slate-200 cursor-pointer">
+            🔊
+          </button>
+          <div class="px-3.5 py-1 rounded-xl bg-gradient-to-r from-amber-500/25 to-yellow-500/20 border border-amber-400/50 text-amber-300 font-extrabold text-sm sm:text-base font-mono">
+            Nilai: <span id="hud-score">0</span> / 100
+          </div>
+        </div>
+      </div>
+
+      <!-- Kotak Teks Soal -->
+      <div class="glass-panel rounded-2xl px-4 py-3.5 sm:px-7 sm:py-5 text-center relative">
+        <p id="question-text" class="text-white font-bold text-sm sm:text-lg md:text-xl leading-snug">
+          Memuat pertanyaan perakitan dan instalasi komputer...
+        </p>
+      </div>
+    </div>
+
+    <!-- Peringatan "Mencari tangan Anda..." -->
+    <div id="hand-warning" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
+      <div class="px-5 py-3 rounded-2xl bg-red-950/85 border-2 border-red-500 text-red-100 font-bold text-sm sm:text-base shadow-2xl flex items-center gap-3 backdrop-blur-md">
+        <span class="w-3 h-3 rounded-full bg-red-500 animate-ping"></span>
+        <span>Mencari tangan Anda...</span>
+      </div>
+    </div>
+
+    <!-- Banner Umpan Balik Jawaban -->
+    <div id="feedback-banner" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
+      <div id="feedback-banner-inner" class="px-6 py-4 rounded-2xl font-extrabold text-base sm:text-xl shadow-2xl border-2 backdrop-blur-lg text-center">
+      </div>
+    </div>
+
+    <!-- TENGAH: 4 FLASHCARD 2.5D MENGAMBANG -->
+    <div id="cards-arena" class="relative w-full max-w-6xl mx-auto flex-1 flex items-center justify-center my-2">
+      <div id="cards-grid" class="w-full grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 px-1 sm:px-4">
+        <!-- Kartu jawaban 2.5D di-render dinamis oleh JS -->
+      </div>
+    </div>
+
+    <!-- BAWAH: AREA KOSONG UNTUK MELETAKKAN JAWABAN (DROP ZONE) -->
+    <div class="w-full max-w-3xl mx-auto">
+      <div id="drop-zone" class="drop-zone-box w-full h-24 sm:h-28 rounded-3xl flex flex-col items-center justify-center px-4 text-center relative">
+        <div class="flex items-center gap-2 text-sky-300 font-extrabold text-xs sm:text-base tracking-wider uppercase">
+          <span>📥</span>
+          <span id="drop-zone-label">Letakkan Kartu Jawaban di Sini</span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-300/80 mt-1">
+          Cubit kartu pilihan di atas (+10 poin jika benar), bawa ke area ini, lalu rentangkan jari Anda
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       LAYAR 4: LAYAR SELESAI (FINISH SCREEN)
+       ========================================================= -->
+  <section id="screen-finish" class="hidden relative z-20 w-full h-full flex items-center justify-center p-4">
+    <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-10 text-center text-white relative overflow-hidden">
+      <div class="inline-block px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-3">
+        Evaluasi Selesai • Perakitan & Instalasi Komputer
+      </div>
+
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2">
+        Permainan selesai
+      </h2>
+      <p id="finish-subtitle" class="text-slate-300 text-sm sm:text-base mb-6">
+        Mahasiswa Semester 1 Prodi Pendidikan Komputer • STKIP Persada Khatulistiwa
+      </p>
+
+      <div class="bg-slate-900/75 border border-slate-700/80 rounded-2xl p-5 mb-6">
+        <div class="text-xs uppercase tracking-widest text-slate-400 mb-1">Nilai Akhir (Skala 0 – 100)</div>
+        <div id="final-score" class="text-4xl sm:text-5xl font-extrabold text-amber-400 font-mono mb-2">
+          0
+        </div>
+        <div id="final-stats" class="text-xs sm:text-sm text-slate-300">
+          Benar: 0 dari 10 soal (10 poin / soal)
+        </div>
+        <div id="final-grade" class="mt-3 inline-block px-3.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-bold">
+          Kriteria: Baik
+        </div>
+      </div>
+
+      <button id="btn-restart" type="button"
+        class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-emerald-500/30 transition-all cursor-pointer">
+        Main Lagi (Acak Soal Baru)
+      </button>
+      <p class="text-[11px] text-slate-400 mt-2.5">
+        Dapat dicubit dengan gestur AR atau diklik dengan mouse
+      </p>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  /* =========================================================================
+     1. BANK 30 SOAL PERAKITAN DAN INSTALASI KOMPUTER (KKB-C02)
+     Disusun berdasarkan RPS, Bahan Ajar, LKM, dan LK Penilaian
+     (STKIP Persada Khatulistiwa Sintang - Semester 1)
+     ========================================================================= */
+  const QUESTION_BANK = [
+    // BAB 1 & PERTEMUAN 1: Sejarah & Konsep Sistem Komputer
+    {
+      type: "Pilihan Ganda",
+      topic: "Konsep Sistem Komputer",
+      question: "Kesatuan tiga unsur utama sistem komputer yang tidak dapat dipisahkan agar komputer dapat beroperasi adalah...",
+      options: ["Hardware, Software, dan Brainware", "CPU, Monitor, dan Printer", "Input, BIOS, dan Jaringan", "Windows, Linux, dan Driver"],
+      answer: "Hardware, Software, dan Brainware"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Sejarah Komputer",
+      question: "Komputer generasi pertama seperti ENIAC menggunakan __________ sebagai penguat sinyal yang terbuat dari kaca, mudah panas, dan boros energi.",
+      options: ["Tabung Hampa Udara (Vacuum Tube)", "Transistor Silikon", "Integrated Circuit (IC)", "Mikroprosesor VLSI"],
+      answer: "Tabung Hampa Udara (Vacuum Tube)"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Sejarah Komputer",
+      question: "Komputer generasi kedua (1956–1963) menggantikan tabung vakum dengan transistor yang memiliki tiga lapisan utama, yaitu...",
+      options: ["Base, Collector, dan Emitter", "Fetch, Decode, dan Execute", "Input, Process, dan Output", "Northbridge, Southbridge, dan CMOS"],
+      answer: "Base, Collector, dan Emitter"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Jenis Komputer",
+      question: "Komputer yang menggabungkan kemampuan mengolah data kuantitatif (digital) sekaligus kualitatif (analog) seperti pemantau pasien di rumah sakit disebut __________.",
+      options: ["Hybrid Computer", "General Purpose Computer", "Mainframe Computer", "Micro Computer"],
+      answer: "Hybrid Computer"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Mekanisme Kerja CPU",
+      question: "Bagian di dalam Central Processing Unit (CPU) yang bertugas melakukan perhitungan aritmatika dan operasi logika adalah...",
+      options: ["ALU (Arithmetic Logical Unit)", "Control Unit (CU)", "Read Only Memory (ROM)", "Southbridge Chipset"],
+      answer: "ALU (Arithmetic Logical Unit)"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Mekanisme Kerja CPU",
+      question: "Siklus instruksi dasar yang dijalankan oleh CPU secara berurutan dalam memproses perintah adalah __________.",
+      options: ["Fetch – Decode – Execute", "POST – Booting – Partition", "Input – Storage – Backup", "Scan – Format – Install"],
+      answer: "Fetch – Decode – Execute"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Penyajian & Hierarki Data",
+      question: "Susunan hierarki data komputer dari satuan terkecil hingga terbesar yang tepat sesuai bahan ajar adalah...",
+      options: ["Byte/Karakter → Field → Record → File", "Field → Byte → File → Record", "Record → Field → Byte → File", "Byte → Record → Field → File"],
+      answer: "Byte/Karakter → Field → Record → File"
+    },
+
+    // BAB 2 & PERTEMUAN 2-3: Komponen Hardware & Kompatibilitas
+    {
+      type: "Pilihan Ganda",
+      topic: "Perangkat Dasar Komputer",
+      question: "Fungsi utama Power Supply Unit (PSU) dalam sistem perangkat keras komputer adalah...",
+      options: ["Mengubah arus listrik AC menjadi arus DC", "Menyimpan konfigurasi waktu BIOS", "Mengolah sinyal grafis ke monitor", "Menghubungkan jalur data bus antar RAM"],
+      answer: "Mengubah arus listrik AC menjadi arus DC"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Arsitektur Motherboard",
+      question: "Pada arsitektur motherboard, chipset __________ menangani komunikasi data berkecepatan tinggi antara CPU, RAM, dan VGA.",
+      options: ["Northbridge", "Southbridge", "CMOS Battery", "I/O Shield"],
+      answer: "Northbridge"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Memori & BIOS",
+      question: "Konfigurasi perangkat keras dalam BIOS tetap bertahan meskipun komputer dimatikan berkat penyimpanan CMOS yang didukung oleh...",
+      options: ["Baterai kecil pada motherboard", "Cache Memory L1 CPU", "Memori virtual harddisk", "Kapasitor pada Power Supply"],
+      answer: "Baterai kecil pada motherboard"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Perangkat Penyimpanan",
+      question: "Harddisk menyimpan data secara permanen pada piringan logam berlapis oksida besi yang berputar cepat dan disebut __________.",
+      options: ["Platter", "Floppy", "Jumper", "Digitizer"],
+      answer: "Platter"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Perangkat Input/Output",
+      question: "Perangkat input berbentuk papan khusus yang digunakan oleh desainer, kartunis, maupun arsitek untuk menggambar langsung ke komputer adalah...",
+      options: ["Digitizer", "Plotter", "Scanner OCR", "Trackball"],
+      answer: "Digitizer"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Perangkat Output",
+      question: "Jenis printer yang menggunakan serbuk toner dan elemen pemanas dengan kecepatan tinggi serta hasil cetak sangat tajam adalah __________.",
+      options: ["Laser Jet", "Dot Matrix", "Inkjet", "Thermal Roll"],
+      answer: "Laser Jet"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Spesifikasi & Kompatibilitas",
+      question: "Dalam menganalisis kompatibilitas saat merancang konfigurasi PC, kesesuaian fisik antara prosesor dan motherboard ditentukan oleh...",
+      options: ["Socket CPU dan Chipset", "Kapasitas Watt PSU", "Ukuran Casing dan Monitor", "Tipe Kabel SATA dan VGA"],
+      answer: "Socket CPU dan Chipset"
+    },
+
+    // BAB 3 & PERTEMUAN 4-5: K3, ESD, & Langkah Perakitan Komputer
+    {
+      type: "Kalimat Rumpang",
+      topic: "K3 & Pencegahan ESD",
+      question: "Sebelum menyentuh komponen elektronik sensitif di dalam casing, teknisi wajib menerapkan prosedur pencegahan listrik statis atau __________.",
+      options: ["ESD (Electrostatic Discharge)", "POST (Power On Self Test)", "OCR (Optical Character Recognition)", "GUI (Graphical User Interface)"],
+      answer: "ESD (Electrostatic Discharge)"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Prosedur Perakitan",
+      question: "Saat memasang prosesor ke motherboard sesuai panduan bahan ajar, hal krusial yang harus diperhatikan sebelum mengunci tuas soket adalah...",
+      options: ["Mencocokkan tanda sudut prosesor dengan soket", "Mengoleskan thermal paste di bawah pin CPU", "Memasang kabel power ATX 24-pin terlebih dahulu", "Mengatur jumper Master/Slave pada prosesor"],
+      answer: "Mencocokkan tanda sudut prosesor dengan soket"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Prosedur Perakitan",
+      question: "Saat memasang keping RAM ke slot memori motherboard, tekan kedua ujungnya secara merata hingga berbunyi __________ dan pengunci menutup otomatis.",
+      options: ["Klik", "Beep panjang", "Berdengung", "Bergetar"],
+      answer: "Klik"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Pemeriksaan Akhir Perakitan",
+      question: "Pada tahap pemeriksaan akhir sebelum menyalakan PC hasil rakitan di Indonesia, saklar tegangan input pada Power Supply harus dipastikan berada pada posisi...",
+      options: ["220–230 Volt", "110–115 Volt", "12–24 Volt", "5–12 Volt"],
+      answer: "220–230 Volt"
+    },
+
+    // BAB 4 & PERTEMUAN 6: BIOS/UEFI & Booting
+    {
+      type: "Pilihan Ganda",
+      topic: "Proses Booting",
+      question: "Proses me-restart komputer yang sudah dalam keadaan menyala menggunakan tombol Restart atau kombinasi Ctrl+Alt+Del disebut...",
+      options: ["Warm Booting", "Cool Booting", "Flashing BIOS", "Safe Mode Boot"],
+      answer: "Warm Booting"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Konfigurasi BIOS",
+      question: "Proses memperbarui firmware BIOS pada motherboard untuk memperbaiki bug atau menambah dukungan perangkat keras baru disebut __________.",
+      options: ["Flashing BIOS", "Overclocking", "Partitioning", "Defragmenting"],
+      answer: "Flashing BIOS"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Pengaturan BIOS",
+      question: "Menu pengaturan pada BIOS yang berfungsi menentukan ukuran kapasitas memori yang diambil dari RAM untuk grafis terintegrasi adalah...",
+      options: ["VGA Onboard (Shared Memory)", "CPU Ratio & Frequency", "Floppy Disk Controller", "LAN & Sound Card Auto"],
+      answer: "VGA Onboard (Shared Memory)"
+    },
+
+    // BAB 5-7 & PERTEMUAN 7-9: Partisi Harddisk, OS Windows 11, & Manajemen File
+    {
+      type: "Pilihan Ganda",
+      topic: "Sistem File Partisi",
+      question: "Sistem file partisi yang kompatibel lintas sistem operasi tetapi memiliki batasan ukuran maksimal satu file sebesar 4 GB adalah...",
+      options: ["FAT32", "NTFS", "exFAT", "ext4"],
+      answer: "FAT32"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Partisi Harddisk",
+      question: "Pada utilitas Disk Management di Windows, untuk membuat partisi baru dari ruang kosong (Unallocated), pengguna memilih menu __________.",
+      options: ["New Simple Volume", "Convert to Dynamic Disk", "Shrink Volume", "Delete Partition"],
+      answer: "New Simple Volume"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Instalasi Sistem Operasi",
+      question: "Berdasarkan bahan ajar Perakitan dan Instalasi Komputer, syarat minimal spesifikasi perangkat keras untuk menginstal Windows 11 adalah...",
+      options: ["RAM ≥ 4 GB, Storage ≥ 64 GB, TPM 2.0, Secure Boot", "RAM ≥ 2 GB, Storage ≥ 32 GB, Legacy BIOS", "RAM ≥ 8 GB, Storage ≥ 128 GB, MBR Disk", "RAM ≥ 1 GB, Storage ≥ 16 GB, Prosesor 32-bit"],
+      answer: "RAM ≥ 4 GB, Storage ≥ 64 GB, TPM 2.0, Secure Boot"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Update Driver & OS",
+      question: "Fitur bawaan Windows untuk memeriksa perangkat keras yang bermasalah (tanda seru kuning) dan memperbarui drivernya secara langsung adalah __________.",
+      options: ["Device Manager", "Disk Management", "Windows Explorer", "Task Scheduler"],
+      answer: "Device Manager"
+    },
+
+    // BAB 8 & LK PENILAIAN: Konsep Jaringan Komputer
+    {
+      type: "Pilihan Ganda",
+      topic: "Topologi Jaringan",
+      question: "Pola topologi jaringan komputer di mana seluruh perangkat klien terhubung ke satu titik pusat berupa hub atau switch adalah...",
+      options: ["Topologi Star", "Topologi Bus", "Topologi Ring", "Topologi Mesh"],
+      answer: "Topologi Star"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Komponen Jaringan",
+      question: "Alat kerja jaringan yang digunakan untuk menguji urutan pin dan konektivitas kabel UTP yang telah terpasang konektor RJ45 adalah __________.",
+      options: ["LAN Tester", "Tang Krimping", "Multimeter Digital", "Gelang Antistatik"],
+      answer: "LAN Tester"
+    },
+
+    // BAB 9 & PERTEMUAN 10-13: Perawatan & Troubleshooting (POST & Beep Code)
+    {
+      type: "Pilihan Ganda",
+      topic: "Troubleshooting POST",
+      question: "Saat komputer dinyalakan, terdengar bunyi beep panjang berulang-ulang dan layar tidak menampilkan gambar. Diagnosa kerusakan yang paling tepat adalah...",
+      options: ["RAM tidak terdeteksi atau rusak", "Keyboard tidak terpasang pada port", "Baterai CMOS habis daya", "Driver printer belum terinstal"],
+      answer: "RAM tidak terdeteksi atau rusak"
+    },
+    {
+      type: "Kalimat Rumpang",
+      topic: "Kode Beep Award BIOS",
+      question: "Pada Award BIOS, bunyi beep __________ menandakan adanya masalah pada kartu grafis (VGA Card) sehingga perlu dipasang ulang atau diganti.",
+      options: ["1x panjang, 2x pendek", "1x pendek", "3x panjang", "2x pendek"],
+      answer: "1x panjang, 2x pendek"
+    },
+    {
+      type: "Pilihan Ganda",
+      topic: "Troubleshooting Suhu & CPU",
+      question: "Jika PC mengalami restart berulang kali sesaat setelah booting berjalan, penyebab paling umum menurut tabel diagnosa bahan ajar adalah...",
+      options: ["Overheating pada CPU / kipas prosesor tidak optimal", "Kabel mouse USB longgar", "Resolusi monitor terlalu rendah", "Kapasitas flashdisk bootable penuh"],
+      answer: "Overheating pada CPU / kipas prosesor tidak optimal"
+    }
+  ];
+
+  /* =========================================================================
+     2. STATE APLIKASI & KONFIGURASI
+     ========================================================================= */
+  const state = {
+    screen: "start", // "start" | "instructions" | "game" | "finish"
+    arMode: true,
+    cameraReady: false,
+    soundEnabled: true,
+
+    // Data Kuis (10 soal acak, 10 poin per jawaban benar = maks 100)
+    sessionQuestions: [],
+    currentIndex: 0,
+    score: 0,
+    correctCount: 0,
+    isTransitioning: false,
+
+    // Data Pelacakan Tangan (MediaPipe)
+    handDetected: false,
+    latestLandmarks: null,
+    cursorX: window.innerWidth / 2,
+    cursorY: window.innerHeight / 2,
+    isPinching: false,
+    wasPinching: false,
+    cursorState: "missing", // "normal" | "hover" | "grab" | "missing"
+
+    // Kartu yang sedang diambil
+    grabbedCardEl: null,
+    grabOffsetX: 0,
+    grabOffsetY: 0,
+
+    // Timer cubit tombol hijau di halaman petunjuk
+    startBtnPinchProgress: 0,
+    lastFrameTime: performance.now(),
+    dashAngle: 0
+  };
+
+  /* =========================================================================
+     3. ELEMEN DOM
+     ========================================================================= */
+  const videoEl = document.getElementById("webcam-video");
+  const canvasEl = document.getElementById("ar-canvas");
+  const ctx = canvasEl.getContext("2d");
+
+  const screenStart = document.getElementById("screen-start");
+  const screenInstructions = document.getElementById("screen-instructions");
+  const screenGame = document.getElementById("screen-game");
+  const screenFinish = document.getElementById("screen-finish");
+
+  const btnInitSystem = document.getElementById("btn-init-system");
+  const btnStartGame = document.getElementById("btn-start-game");
+  const btnStartGameFill = document.getElementById("btn-start-game-fill");
+  const btnToggleMode = document.getElementById("btn-toggle-mode");
+  const btnSound = document.getElementById("btn-sound");
+  const btnRestart = document.getElementById("btn-restart");
+
+  const instCamDot = document.getElementById("inst-cam-dot");
+  const instCamStatus = document.getElementById("inst-cam-status");
+
+  const hudQNum = document.getElementById("hud-q-num");
+  const hudQType = document.getElementById("hud-q-type");
+  const hudQTopic = document.getElementById("hud-q-topic");
+  const hudScore = document.getElementById("hud-score");
+  const questionText = document.getElementById("question-text");
+  const cardsGrid = document.getElementById("cards-grid");
+  const dropZone = document.getElementById("drop-zone");
+  const dropZoneLabel = document.getElementById("drop-zone-label");
+  const handWarning = document.getElementById("hand-warning");
+  const feedbackBanner = document.getElementById("feedback-banner");
+  const feedbackBannerInner = document.getElementById("feedback-banner-inner");
+
+  const finalScore = document.getElementById("final-score");
+  const finalStats = document.getElementById("final-stats");
+  const finalGrade = document.getElementById("final-grade");
+
+  /* =========================================================================
+     4. WEB AUDIO API (EFEK SUARA INTERAKTIF)
+     ========================================================================= */
+  let audioCtx = null;
+  function playTone(type) {
+    if (!state.soundEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "grab") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (type === "correct") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      } else if (type === "wrong") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(145, now + 0.28);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === "finish") {
+        osc.type = "triangle";
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+        });
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc.start(now);
+        osc.stop(now + 0.55);
+      }
+    } catch (e) { /* Abaikan jika browser memblokir audio */ }
+  }
+
+  /* =========================================================================
+     5. RESIZE KANVAS RESPONSIF
+     ========================================================================= */
+  function resizeCanvas() {
+    canvasEl.width = window.innerWidth;
+    canvasEl.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  /* =========================================================================
+     6. INISIALISASI KAMERA & MEDIAPIPE HANDS (DENGAN FALLBACK MOUSE/SENTUH)
+     ========================================================================= */
+  let handsDetector = null;
+  let isSendingFrame = false;
+
+  async function initCameraAndMediaPipe() {
+    switchScreen("instructions");
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      activateFallbackMode("Kamera tidak didukung browser. Mode Mouse & Sentuh aktif.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      videoEl.srcObject = stream;
+      await videoEl.play();
+
+      if (typeof Hands === "undefined") {
+        activateFallbackMode("Library AI offline. Mode Mouse & Sentuh siap digunakan.");
+        return;
+      }
+
+      handsDetector = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+
+      handsDetector.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.65,
+        minTrackingConfidence: 0.6
+      });
+
+      handsDetector.onResults(onMediaPipeResults);
+
+      state.cameraReady = true;
+      state.arMode = true;
+      instCamDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping";
+      instCamStatus.textContent = "Kamera & Sensor Tangan AI Aktif!";
+      updateModeButtonUI();
+
+      processVideoFrames();
+    } catch (err) {
+      console.warn("Webcam fallback aktif:", err);
+      activateFallbackMode("Izin kamera tidak aktif. Beralih ke Mode Mouse & Sentuh.");
+    }
+  }
+
+  function activateFallbackMode(msg) {
+    state.cameraReady = false;
+    state.arMode = false;
+    videoEl.style.display = "none";
+    instCamDot.className = "w-2.5 h-2.5 rounded-full bg-sky-400";
+    instCamStatus.textContent = msg;
+    updateModeButtonUI();
+  }
+
+  function updateModeButtonUI() {
+    if (state.arMode && state.cameraReady) {
+      btnToggleMode.textContent = "🖐️ Mode AR Aktif";
+      btnToggleMode.className = "px-2.5 py-1 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/60 text-[11px] sm:text-xs text-emerald-200 cursor-pointer";
+    } else {
+      btnToggleMode.textContent = "🖱️ Mode Mouse/Sentuh";
+      btnToggleMode.className = "px-2.5 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-800 border border-sky-500/60 text-[11px] sm:text-xs text-sky-200 cursor-pointer";
+    }
+  }
+
+  async function processVideoFrames() {
+    if (state.cameraReady && state.arMode && handsDetector && videoEl.readyState >= 2 && !isSendingFrame) {
+      isSendingFrame = true;
+      try {
+        await handsDetector.send({ image: videoEl });
+      } catch (e) { /* abaikan frame error sesaat */ }
+      isSendingFrame = false;
+    }
+    setTimeout(processVideoFrames, 24);
+  }
+
+  /* =========================================================================
+     7. PEMROSESAN HASIL DETEKSI TANGAN & TEOREMA PYTHAGORAS
+     ========================================================================= */
+  function onMediaPipeResults(results) {
+    if (!state.arMode) return;
+
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      const landmarks = results.multiHandLandmarks[0];
+      state.handDetected = true;
+      state.latestLandmarks = landmarks;
+
+      // Landmark 8 = Ujung Jari Telunjuk, Landmark 4 = Ujung Ibu Jari
+      const indexTip = landmarks[8];
+      const thumbTip = landmarks[4];
+
+      // Koordinat layar (Mirror X karena feed kamera di-flip horizontal)
+      const ix = (1 - indexTip.x) * canvasEl.width;
+      const iy = indexTip.y * canvasEl.height;
+      const tx = (1 - thumbTip.x) * canvasEl.width;
+      const ty = thumbTip.y * canvasEl.height;
+
+      // Smoothing kursor ringan agar stabil
+      state.cursorX = state.cursorX * 0.35 + ix * 0.65;
+      state.cursorY = state.cursorY * 0.35 + iy * 0.65;
+
+      // Teorema Pythagoras menghitung jarak antara ibu jari dan jari telunjuk
+      const dx = ix - tx;
+      const dy = iy - ty;
+      const pinchDistancePx = Math.sqrt(dx * dx + dy * dy);
+
+      const pinchThreshold = Math.max(38, Math.min(canvasEl.width, canvasEl.height) * 0.062);
+      const releaseThreshold = pinchThreshold * 1.28;
+
+      state.wasPinching = state.isPinching;
+      if (!state.isPinching && pinchDistancePx < pinchThreshold) {
+        state.isPinching = true;
+      } else if (state.isPinching && pinchDistancePx > releaseThreshold) {
+        state.isPinching = false;
+      }
+    } else {
+      state.handDetected = false;
+      state.latestLandmarks = null;
+      state.wasPinching = state.isPinching;
+      state.isPinching = false;
+    }
+  }
+
+  /* =========================================================================
+     8. LOGIKA INTERAKSI GESTUR AR (CUBIT & RENTANGKAN JARI)
+     ========================================================================= */
+  function updateARInteractions(dt) {
+    if (state.screen === "game" && state.arMode && state.cameraReady && !state.handDetected && !state.grabbedCardEl) {
+      handWarning.classList.remove("hidden");
+    } else {
+      handWarning.classList.add("hidden");
+    }
+
+    if (!state.arMode || !state.cameraReady) return;
+
+    if (!state.handDetected) {
+      state.cursorState = "missing";
+      state.startBtnPinchProgress = 0;
+      btnStartGameFill.style.width = "0%";
+      btnStartGame.classList.remove("ar-hover");
+
+      if (state.grabbedCardEl) {
+        resetCardPosition(state.grabbedCardEl);
+        state.grabbedCardEl = null;
+        dropZone.classList.remove("drop-active");
+      }
+      return;
+    }
+
+    // A. Interaksi di Halaman Petunjuk (Tombol Hijau Mengambang "Mulai Permainan!")
+    if (state.screen === "instructions") {
+      const rect = btnStartGame.getBoundingClientRect();
+      const isOverBtn = isPointInRect(state.cursorX, state.cursorY, rect, 16);
+
+      if (isOverBtn) {
+        btnStartGame.classList.add("ar-hover");
+        if (state.isPinching) {
+          state.cursorState = "grab";
+          state.startBtnPinchProgress = Math.min(1, state.startBtnPinchProgress + dt * 2.2);
+          btnStartGameFill.style.width = `${Math.round(state.startBtnPinchProgress * 100)}%`;
+          if (state.startBtnPinchProgress >= 1) {
+            state.startBtnPinchProgress = 0;
+            btnStartGameFill.style.width = "0%";
+            startNewGame();
+          }
+        } else {
+          state.cursorState = "hover";
+          state.startBtnPinchProgress = Math.max(0, state.startBtnPinchProgress - dt * 1.5);
+          btnStartGameFill.style.width = `${Math.round(state.startBtnPinchProgress * 100)}%`;
+        }
+      } else {
+        btnStartGame.classList.remove("ar-hover");
+        state.cursorState = state.isPinching ? "grab" : "normal";
+        state.startBtnPinchProgress = 0;
+        btnStartGameFill.style.width = "0%";
+      }
+      return;
+    }
+
+    // B. Interaksi di Layar Selesai (Tombol Main Lagi)
+    if (state.screen === "finish") {
+      const rect = btnRestart.getBoundingClientRect();
+      const isOverRestart = isPointInRect(state.cursorX, state.cursorY, rect, 14);
+      if (isOverRestart) {
+        state.cursorState = state.isPinching ? "grab" : "hover";
+        if (state.isPinching && !state.wasPinching) {
+          startNewGame();
+        }
+      } else {
+        state.cursorState = state.isPinching ? "grab" : "normal";
+      }
+      return;
+    }
+
+    // C. Interaksi di Arena Permainan Utama (Kartu Jawaban 2.5D)
+    if (state.screen === "game") {
+      if (state.isTransitioning) {
+        state.cursorState = "normal";
+        return;
+      }
+
+      const cards = Array.from(document.querySelectorAll(".flashcard-25d"));
+
+      if (state.grabbedCardEl) {
+        if (state.isPinching) {
+          state.cursorState = "grab";
+          moveGrabbedCard(state.grabbedCardEl, state.cursorX, state.cursorY);
+
+          const dzRect = dropZone.getBoundingClientRect();
+          if (isPointInRect(state.cursorX, state.cursorY, dzRect, 20)) {
+            dropZone.classList.add("drop-active");
+          } else {
+            dropZone.classList.remove("drop-active");
+          }
+        } else {
+          // Gerakan merentangkan jari -> Lepaskan kartu
+          handleCardRelease(state.grabbedCardEl, state.cursorX, state.cursorY);
+          state.grabbedCardEl = null;
+        }
+        return;
+      }
+
+      let hovered = null;
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (isPointInRect(state.cursorX, state.cursorY, rect, 8)) {
+          hovered = card;
+          break;
+        }
+      }
+
+      cards.forEach((c) => c.classList.toggle("card-hovered", c === hovered));
+
+      if (hovered) {
+        state.cursorState = "hover";
+        if (state.isPinching && !state.wasPinching) {
+          grabCard(hovered, state.cursorX, state.cursorY);
+          state.cursorState = "grab";
+        }
+      } else {
+        state.cursorState = state.isPinching ? "missing" : "normal";
+      }
+    }
+  }
+
+  function isPointInRect(x, y, rect, pad = 0) {
+    return (
+      x >= rect.left - pad &&
+      x <= rect.right + pad &&
+      y >= rect.top - pad &&
+      y <= rect.bottom + pad
+    );
+  }
+
+  /* =========================================================================
+     9. MANIPULASI FLASHCARD 2.5D (GRAB, DRAG, DROP, RESET)
+     ========================================================================= */
+  function grabCard(cardEl, pointerX, pointerY) {
+    if (state.isTransitioning) return;
+    const rect = cardEl.getBoundingClientRect();
+    state.grabbedCardEl = cardEl;
+    state.grabOffsetX = pointerX - (rect.left + rect.width / 2);
+    state.grabOffsetY = pointerY - (rect.top + rect.height / 2);
+
+    cardEl.dataset.origWidth = rect.width;
+    cardEl.dataset.origHeight = rect.height;
+
+    cardEl.style.position = "fixed";
+    cardEl.style.width = `${rect.width}px`;
+    cardEl.style.height = `${rect.height}px`;
+    cardEl.style.left = `${rect.left}px`;
+    cardEl.style.top = `${rect.top}px`;
+    cardEl.style.margin = "0";
+    cardEl.classList.remove("card-hovered");
+    cardEl.classList.add("card-grabbed");
+
+    playTone("grab");
+  }
+
+  function moveGrabbedCard(cardEl, pointerX, pointerY) {
+    const w = parseFloat(cardEl.dataset.origWidth);
+    const h = parseFloat(cardEl.dataset.origHeight);
+    const newLeft = pointerX - state.grabOffsetX - w / 2;
+    const newTop = pointerY - state.grabOffsetY - h / 2;
+    cardEl.style.left = `${newLeft}px`;
+    cardEl.style.top = `${newTop}px`;
+  }
+
+  function resetCardPosition(cardEl) {
+    cardEl.classList.remove("card-grabbed", "card-hovered");
+    cardEl.style.position = "";
+    cardEl.style.width = "";
+    cardEl.style.height = "";
+    cardEl.style.left = "";
+    cardEl.style.top = "";
+    cardEl.style.margin = "";
+  }
+
+  function handleCardRelease(cardEl, releaseX, releaseY) {
+    dropZone.classList.remove("drop-active");
+    const dzRect = dropZone.getBoundingClientRect();
+    const cardRect = cardEl.getBoundingClientRect();
+    const cardCenterX = cardRect.left + cardRect.width / 2;
+    const cardCenterY = cardRect.top + cardRect.height / 2;
+
+    const droppedInside =
+      isPointInRect(releaseX, releaseY, dzRect, 24) ||
+      isPointInRect(cardCenterX, cardCenterY, dzRect, 24);
+
+    if (!droppedInside) {
+      state.cursorState = "missing";
+      playTone("wrong");
+      resetCardPosition(cardEl);
+      return;
+    }
+
+    // Evaluasi jawaban (10 poin jika benar)
+    const chosenAnswer = cardEl.dataset.value;
+    const currentQ = state.sessionQuestions[state.currentIndex];
+    const isCorrect = chosenAnswer === currentQ.answer;
+
+    state.isTransitioning = true;
+    cardEl.classList.remove("card-grabbed");
+
+    cardEl.style.left = `${dzRect.left + (dzRect.width - cardRect.width) / 2}px`;
+    cardEl.style.top = `${dzRect.top + (dzRect.height - cardRect.height) / 2}px`;
+
+    if (isCorrect) {
+      state.score += 10;
+      state.correctCount += 1;
+      hudScore.textContent = state.score;
+      dropZone.classList.add("drop-correct");
+      dropZoneLabel.textContent = "JAWABAN BENAR! (+10 POIN)";
+      showFeedbackBanner(true, "✓ Tepat Sekali! +10 Poin");
+      playTone("correct");
+    } else {
+      state.cursorState = "missing";
+      dropZone.classList.add("drop-wrong");
+      dropZoneLabel.textContent = "JAWABAN KURANG TEPAT (0 POIN)";
+      showFeedbackBanner(false, `✕ Kurang Tepat! Jawaban benar: ${currentQ.answer}`);
+      playTone("wrong");
+    }
+
+    setTimeout(() => {
+      dropZone.classList.remove("drop-correct", "drop-wrong");
+      dropZoneLabel.textContent = "Letakkan Kartu Jawaban di Sini";
+      feedbackBanner.classList.add("hidden");
+      state.currentIndex += 1;
+      state.isTransitioning = false;
+
+      if (state.currentIndex < 10) {
+        renderQuestion();
+      } else {
+        finishGame();
+      }
+    }, isCorrect ? 1300 : 1900);
+  }
+
+  function showFeedbackBanner(isSuccess, text) {
+    feedbackBanner.classList.remove("hidden");
+    feedbackBannerInner.textContent = text;
+    if (isSuccess) {
+      feedbackBannerInner.className =
+        "px-6 py-3.5 rounded-2xl font-extrabold text-sm sm:text-lg shadow-2xl border-2 border-emerald-400 bg-emerald-950/90 text-emerald-200 backdrop-blur-lg text-center";
+    } else {
+      feedbackBannerInner.className =
+        "px-6 py-3.5 rounded-2xl font-extrabold text-sm sm:text-lg shadow-2xl border-2 border-red-400 bg-red-950/90 text-red-200 backdrop-blur-lg text-center";
+    }
+  }
+
+  /* =========================================================================
+     10. ALUR KUIS (ACAK 10 SOAL DARI 30 BANK SOAL, SKOR 10/SOAL, FINISH)
+     ========================================================================= */
+  function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function switchScreen(target) {
+    state.screen = target;
+    screenStart.classList.toggle("hidden", target !== "start");
+    screenInstructions.classList.toggle("hidden", target !== "instructions");
+    screenGame.classList.toggle("hidden", target !== "game");
+    screenFinish.classList.toggle("hidden", target !== "finish");
+    if (target !== "game") handWarning.classList.add("hidden");
+  }
+
+  function startNewGame() {
+    state.sessionQuestions = shuffleArray(QUESTION_BANK).slice(0, 10);
+    state.currentIndex = 0;
+    state.score = 0;
+    state.correctCount = 0;
+    state.isTransitioning = false;
+    state.grabbedCardEl = null;
+
+    hudScore.textContent = "0";
+    switchScreen("game");
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = state.sessionQuestions[state.currentIndex];
+    hudQNum.textContent = state.currentIndex + 1;
+    hudQType.textContent = q.type;
+    hudQTopic.textContent = q.topic;
+    questionText.textContent = q.question;
+
+    const shuffledOptions = shuffleArray(q.options);
+    const labels = ["A", "B", "C", "D"];
+
+    cardsGrid.innerHTML = "";
+    shuffledOptions.forEach((optText, idx) => {
+      const card = document.createElement("div");
+      card.className =
+        "flashcard-25d rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between min-h-[115px] sm:min-h-[145px] text-white select-none";
+      card.dataset.value = optText;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between mb-2 pointer-events-none">
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-300 font-extrabold text-xs sm:text-sm flex items-center justify-center font-mono">
+            ${labels[idx]}
+          </span>
+          <span class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Cubit / Seret</span>
+        </div>
+        <div class="text-xs sm:text-base font-bold text-slate-100 leading-snug my-auto pointer-events-none">
+          ${optText}
+        </div>
+      `;
+
+      attachPointerFallback(card);
+      cardsGrid.appendChild(card);
+    });
+  }
+
+  function attachPointerFallback(cardEl) {
+    const onPointerDown = (e) => {
+      if (state.isTransitioning || state.grabbedCardEl) return;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      grabCard(cardEl, clientX, clientY);
+
+      const onPointerMove = (ev) => {
+        if (state.grabbedCardEl !== cardEl) return;
+        const mx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const my = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        moveGrabbedCard(cardEl, mx, my);
+
+        const dzRect = dropZone.getBoundingClientRect();
+        if (isPointInRect(mx, my, dzRect, 20)) {
+          dropZone.classList.add("drop-active");
+        } else {
+          dropZone.classList.remove("drop-active");
+        }
+      };
+
+      const onPointerUp = (ev) => {
+        window.removeEventListener("mousemove", onPointerMove);
+        window.removeEventListener("mouseup", onPointerUp);
+        window.removeEventListener("touchmove", onPointerMove);
+        window.removeEventListener("touchend", onPointerUp);
+
+        if (state.grabbedCardEl !== cardEl) return;
+        const ux = ev.changedTouches ? ev.changedTouches[0].clientX : ev.clientX;
+        const uy = ev.changedTouches ? ev.changedTouches[0].clientY : ev.clientY;
+        state.grabbedCardEl = null;
+        handleCardRelease(cardEl, ux, uy);
+      };
+
+      window.addEventListener("mousemove", onPointerMove);
+      window.addEventListener("mouseup", onPointerUp);
+      window.addEventListener("touchmove", onPointerMove, { passive: false });
+      window.addEventListener("touchend", onPointerUp);
+    };
+
+    cardEl.addEventListener("mousedown", onPointerDown);
+    cardEl.addEventListener("touchstart", onPointerDown, { passive: true });
+  }
+
+  function finishGame() {
+    switchScreen("finish");
+    playTone("finish");
+    finalScore.textContent = `${state.score} / 100`;
+    finalStats.textContent = `Jawaban Benar: ${state.correctCount} dari 10 soal (10 poin per jawaban benar)`;
+
+    // Kriteria penilaian mengacu pada rentang rubrik RPS & LK Penilaian (0-100)
+    if (state.score >= 90) {
+      finalGrade.textContent = "Kriteria: Sangat Baik (91–100) — Menguasai Konsep & Prosedur";
+      finalGrade.className = "mt-3 inline-block px-3.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold";
+    } else if (state.score >= 80) {
+      finalGrade.textContent = "Kriteria: Baik (76–90) — Pemahaman Konsep Sudah Tepat";
+      finalGrade.className = "mt-3 inline-block px-3.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold";
+    } else if (state.score >= 70) {
+      finalGrade.textContent = "Kriteria: Cukup (61–75) — Perlu Penguatan Materi Bahan Ajar";
+      finalGrade.className = "mt-3 inline-block px-3.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold";
+    } else {
+      finalGrade.textContent = "Kriteria: Kurang (≤60) — Silakan Pelajari Kembali Bahan Ajar KKB-C02";
+      finalGrade.className = "mt-3 inline-block px-3.5 py-1.5 rounded-lg bg-red-500/20 border border-red-400/40 text-red-300 text-xs font-bold";
+    }
+  }
+
+  /* =========================================================================
+     11. RENDER LOOP INDEPENDEN (requestAnimationFrame)
+     Menggambar Sensor Tangan & Jari-jari + Umpan Balik Kursor 4 Warna
+     ========================================================================= */
+  const HAND_CONNECTIONS = [
+    [0,1],[1,2],[2,3],[3,4],       // Ibu jari
+    [0,5],[5,6],[6,7],[7,8],       // Telunjuk
+    [5,9],[9,10],[10,11],[11,12],  // Jari tengah
+    [9,13],[13,14],[14,15],[15,16],// Jari manis
+    [13,17],[0,17],[17,18],[18,19],[19,20] // Kelingking & telapak
+  ];
+
+  function drawHandSkeleton(landmarks) {
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+
+    ctx.save();
+    ctx.strokeStyle = state.isPinching ? "rgba(34, 197, 94, 0.85)" : "rgba(56, 189, 248, 0.78)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+
+    for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
+      const p1 = landmarks[startIdx];
+      const p2 = landmarks[endIdx];
+      ctx.beginPath();
+      ctx.moveTo((1 - p1.x) * w, p1.y * h);
+      ctx.lineTo((1 - p2.x) * w, p2.y * h);
+      ctx.stroke();
+    }
+
+    landmarks.forEach((lm, idx) => {
+      const x = (1 - lm.x) * w;
+      const y = lm.y * h;
+      const isFingerTip = [4, 8, 12, 16, 20].includes(idx);
+
+      ctx.beginPath();
+      ctx.arc(x, y, isFingerTip ? 6 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = idx === 8 || idx === 4 ? "#facc15" : "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    const tTip = landmarks[4];
+    const iTip = landmarks[8];
+    ctx.beginPath();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = state.isPinching ? "#22c55e" : "#facc15";
+    ctx.lineWidth = 2.5;
+    ctx.moveTo((1 - tTip.x) * w, tTip.y * h);
+    ctx.lineTo((1 - iTip.x) * w, iTip.y * h);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawARCursor() {
+    if (!state.arMode || !state.cameraReady) return;
+    if (state.screen === "start") return;
+
+    const x = state.cursorX;
+    const y = state.cursorY;
+
+    ctx.save();
+
+    if (state.cursorState === "normal") {
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(59, 130, 246, 0.28)";
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#3b82f6";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#93c5fd";
+      ctx.fill();
+
+    } else if (state.cursorState === "hover") {
+      ctx.translate(x, y);
+      ctx.rotate(state.dashAngle);
+      ctx.beginPath();
+      ctx.setLineDash([8, 6]);
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#facc15";
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#fef08a";
+      ctx.fill();
+
+    } else if (state.cursorState === "grab") {
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(34, 197, 94, 0.35)";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#22c55e";
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✓", x, y + 1);
+
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#ef4444";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y - 6);
+      ctx.lineTo(x + 6, y + 6);
+      ctx.moveTo(x + 6, y - 6);
+      ctx.lineTo(x - 6, y + 6);
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawLoop(now) {
+    const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+    state.lastFrameTime = now;
+    state.dashAngle += dt * 2.4;
+
+    ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+    updateARInteractions(dt);
+
+    if (state.arMode && state.cameraReady && state.handDetected && state.latestLandmarks) {
+      drawHandSkeleton(state.latestLandmarks);
+    }
+
+    drawARCursor();
+
+    requestAnimationFrame(drawLoop);
+  }
+
+  /* =========================================================================
+     12. EVENT LISTENER TOMBOL UI
+     ========================================================================= */
+  btnInitSystem.addEventListener("click", () => {
+    initCameraAndMediaPipe();
+  });
+
+  btnStartGame.addEventListener("click", () => {
+    startNewGame();
+  });
+
+  btnRestart.addEventListener("click", () => {
+    startNewGame();
+  });
+
+  btnToggleMode.addEventListener("click", () => {
+    if (!state.cameraReady) {
+      alert("Kamera tidak terdeteksi di perangkat ini. Anda dapat langsung menggunakan klik-seret mouse atau sentuhan layar.");
+      return;
+    }
+    state.arMode = !state.arMode;
+    videoEl.style.opacity = state.arMode ? "0.72" : "0.15";
+    updateModeButtonUI();
+  });
+
+  btnSound.addEventListener("click", () => {
+    state.soundEnabled = !state.soundEnabled;
+    btnSound.textContent = state.soundEnabled ? "🔊" : "🔇";
+  });
+
+  requestAnimationFrame(drawLoop);
+})();
+</script>
+</body>
+</html>
